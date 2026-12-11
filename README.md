@@ -22,6 +22,7 @@ For every movie the scraper collects: title, critics score (Tomatometer), audien
 project/
 ├── README.md
 ├── requirements.txt
+├── .airflowignore            keeps Airflow from scanning .venv and helper folders
 ├── airflow_dag.py            Airflow DAG: scrape -> clean -> load
 ├── sql/
 │   └── create_tables.sql     SQLite schema (movies, pipeline_runs)
@@ -60,13 +61,17 @@ Keep the project inside the Linux home folder (`~/rt-pipeline`), not under `/mnt
 
 ### Install dependencies (Ubuntu / WSL, macOS, Linux)
 
+Airflow 3.1.8 supports Python 3.10 – 3.13. If the system Python is newer (for example 3.14), create the environment with Python 3.12 through `uv`:
+
 ```bash
-python3 -m venv .venv
+curl -LsSf https://astral.sh/uv/install.sh | sh
+source $HOME/.local/bin/env
+
+uv venv --python 3.12 .venv
 source .venv/bin/activate
 
-PY_VER=$(python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
-pip install -r requirements.txt \
-  --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.1.8/constraints-${PY_VER}.txt"
+curl -sSL -o constraints.txt https://raw.githubusercontent.com/apache/airflow/constraints-3.1.8/constraints-3.12.txt
+uv pip install -r requirements.txt -c constraints.txt
 
 playwright install --with-deps chromium
 ```
@@ -128,7 +133,9 @@ airflow standalone
 
 On macOS also run `export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES` and `export NO_PROXY="*"` before `airflow standalone`.
 
-`airflow standalone` initializes the metadata database, starts all Airflow components and prints the admin password in the terminal. Open http://localhost:8080, log in, find the DAG **rotten_tomatoes_movies_pipeline**, switch it on and press **Trigger**.
+The `.airflowignore` file must stay in the project root: without it Airflow scans the whole `.venv` folder and the DAG processor fails.
+
+`airflow standalone` initializes the metadata database, starts all Airflow components and prints the admin password in the terminal. Open http://localhost:8080 and log in as `admin` with the password printed in the terminal (also saved in `airflow_home/simple_auth_manager_passwords.json.generated`), then find the DAG **rotten_tomatoes_movies_pipeline**, switch it on and press **Trigger**. On Windows, do not click inside the Ubuntu window while Airflow runs: selection mode pauses the process.
 
 Run the DAG once from the terminal without the UI (useful for testing):
 
